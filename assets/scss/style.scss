@@ -1,0 +1,90 @@
+/*================================================================================
+
+NOTE:
+------
+PLACE HERE YOUR OWN SCSS CODES AND IF NEEDED, OVERRIDE THE STYLES FROM THE OTHER STYLESHEETS.
+WE WILL RELEASE FUTURE UPDATES SO IN ORDER TO NOT OVERWRITE YOUR STYLES IT'S BETTER LIKE THIS.  */
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 300;
+  font-style: normal;
+  src: url('../../static/Pragmatica-Light.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 300;
+  font-style: italic;
+  src: url('../../static/Pragmatica-LightOblique.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 400;
+  font-style: normal;
+  src: url('../../static/Pragmatica-Book.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 400;
+  font-style: italic;
+  src: url('../../static/Pragmatica-BookOblique.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 500;
+  font-style: normal;
+  src: url('../../static/Pragmatica-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 500;
+  font-style: italic;
+  src: url('../../static/Pragmatica-MediumOblique.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 700;
+  font-style: normal;
+  src: url('../../static/Pragmatica-Bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pragmatica';
+  font-weight: 700;
+  font-style: italic;
+  src: url('../../static/Pragmatica-BoldOblique.woff2') format('woff2');
+}
+
+@import '~/node_modules/@syncfusion/ej2-base/styles/material.css';
+@import '~/node_modules/@syncfusion/ej2-buttons/styles/material.css';
+@import "~/node_modules/@syncfusion/ej2-vue-navigations/styles/material.css";
+@import '~/node_modules/@syncfusion/ej2-calendars/styles/material.css';
+@import '~/node_modules/@syncfusion/ej2-dropdowns/styles/material.css';
+@import '~/node_modules/@syncfusion/ej2-inputs/styles/material.css';
+@import '~/node_modules/@syncfusion/ej2-navigations/styles/material.css';
+@import '~/node_modules/@syncfusion/ej2-popups/styles/material.css';
+@import '~/node_modules/@syncfusion/ej2-splitbuttons/styles/material.css';
+@import "~/node_modules/@syncfusion/ej2-vue-pdfviewer/styles/material.css";
+@import "~/node_modules/@syncfusion/ej2-vue-spreadsheet/styles/material.css";
+
+body {
+  font-family: 'Pragmatica', sans-serif;
+}
+
+.pointer {
+  cursor: pointer;
+}
+.label-grey {
+  color: #6f6f6f !important;
+  font-weight: 400;
+}
+
+.vs--disabled .vs__selected {
+  background-color: #80b5ff !important;
+}
