@@ -35,10 +35,39 @@
         </b-modal>
       </b-col>
       <b-col cols="12">
-        <b-badge variant="warning"
-          >*Harap BPO dapat memilih unit sesuai dengan Struktur Organisasi
-          terbaru</b-badge
-        >
+        <div class="d-flex justify-content-between align-items-center">
+          <b-badge variant="warning"
+            >*Harap BPO dapat memilih unit sesuai dengan Struktur Organisasi
+            terbaru</b-badge
+          >
+          <b-dropdown
+            size="sm"
+            variant="link"
+            right
+            no-caret
+            toggle-class="text-decoration-none p-0"
+            title="Mode Data Departemen"
+          >
+            <template #button-content>
+              <feather-icon icon="SlidersIcon" size="18" />
+            </template>
+            <b-dropdown-item
+              v-for="mode in dataModeOptions"
+              :key="mode.value"
+              @click="onChangeDataMode(mode.value)"
+            >
+              <feather-icon
+                :icon="selectedDataMode === mode.value ? 'CheckIcon' : ''"
+                :class="
+                  selectedDataMode === mode.value ? 'text-success mr-1' : 'mr-1'
+                "
+                size="14"
+                style="width: 14px;"
+              />
+              {{ mode.label }}
+            </b-dropdown-item>
+          </b-dropdown>
+        </div>
       </b-col>
       <b-col cols="12">
         <small>Direktorat :</small>
@@ -238,6 +267,28 @@ export default {
     }
   },
   data: () => ({
+    selectedDataMode: 1,
+    dataModeOptions: [
+      {
+        value: 1,
+        label:
+          'Data departemen sesuai instansi, company code, nama cabang dan status aktif'
+      },
+      {
+        value: 2,
+        label:
+          'Data departemen sesuai instansi, company code, nama cabang, status aktif dan non aktif'
+      },
+      {
+        value: 3,
+        label:
+          'Data departemen sesuai instansi, company code, status aktif dan non aktif'
+      },
+      {
+        value: 4,
+        label: 'Data departemen sesuai instansi, status aktif dan non aktif'
+      }
+    ],
     dataNoCode: [],
     isModalShown: false,
     image: null,
@@ -305,41 +356,9 @@ export default {
     }
   },
   async mounted() {
-    if (!this.inputVal) {
-      this.inputVal = this.docValue
-    } else {
-      this.docValue = this.inputVal
-    }
-    await this.$axios.get('/items/business_process_index').then(response => {
-      this.optionsIndexProbis = response.data.data
-    })
+    await this.getIndexProbis()
 
-    const filter = {
-      _and: [
-        {
-          _or: [
-            { i_level_organisasi: { _eq: 2 } },
-            { i_level_organisasi: { _eq: 1 } }
-          ]
-        },
-
-        { instansi: { _eq: this.$auth.user.instansi } },
-        { i_version: { _nnull: true } }
-      ]
-    }
-    await this.$axios
-      .get(
-        '/items/mt_departments?filter=' + JSON.stringify(filter) + '&limit=-1'
-      )
-      .then(response => {
-        this.optionsDirectorate = response.data.data
-        this.optionsDirectorate.forEach(element => {
-          const werk = element.i_nama_cabang
-          const active = element.is_active ? '(aktif)' : '(tidak aktif)'
-          element.label =
-            element.code + ' - ' + element.name + ' - ' + werk + active
-        })
-      })
+    await this.getDirectorate()
     // const filterNoCode = {
     //   _and: [
     //     { code: { _eq: '-' } },
@@ -363,17 +382,7 @@ export default {
     //       element.label = element.code + ' - ' + element.name
     //     })
     //   })
-    await this.$axios
-      .get(
-        '/items/area_numbering_applies?sort=created_at&filter[instansi][_eq]=' +
-          this.$auth.user.instansi
-      )
-      .then(response => {
-        this.optionsApplicable = response.data.data
-        this.optionsApplicable.forEach(element => {
-          element.label = element.code + ' - ' + element.name
-        })
-      })
+    await this.getApplicable()
     this.getDataDefault()
     this.getDataDefaultIndex()
     localStorage.setItem(
@@ -571,9 +580,98 @@ export default {
           // console.log('data default', this.dataDefault)
         })
     },
+    async getIndexProbis() {
+      if (!this.inputVal) {
+        this.inputVal = this.docValue
+      } else {
+        this.docValue = this.inputVal
+      }
+      await this.$axios.get('/items/business_process_index').then(response => {
+        this.optionsIndexProbis = response.data.data
+      })
+    },
+    async getApplicable() {
+      await this.$axios
+        .get(
+          '/items/area_numbering_applies?sort=created_at&filter[instansi][_eq]=' +
+            this.$auth.user.instansi
+        )
+        .then(response => {
+          this.optionsApplicable = response.data.data
+          this.optionsApplicable.forEach(element => {
+            element.label = element.code + ' - ' + element.name
+          })
+        })
+    },
+    async onChangeDataMode(mode) {
+      this.selectedDataMode = mode
+      await this.getDirectorate()
+    },
+    getModeFilters(translateBranch = false) {
+      const mode = this.selectedDataMode
+      // Selalu difilter berdasarkan instansi
+      const conditions = [{ instansi: { _eq: this.$auth.user.instansi } }]
+      // Company code: mode 1, 2, 3
+      if ([1, 2, 3].includes(mode)) {
+        conditions.push({ i_com_code: { _eq: this.$auth.user.i_com_code } })
+      }
+      // Nama cabang: mode 1, 2
+      if ([1, 2].includes(mode)) {
+        if (
+          translateBranch &&
+          this.$auth.user.i_nama_cabang === 'Kantor Pusat'
+        ) {
+          // Kantor Pusat mencakup beberapa penamaan (termasuk 'Head Office')
+          conditions.push({
+            _or: [
+              { i_nama_cabang: { _eq: 'Kantor Pusat' } },
+              { i_nama_cabang: { _eq: this.$auth.user.i_nama_cabang } },
+              { i_nama_cabang: { _eq: 'Head Office' } }
+            ]
+          })
+        } else {
+          conditions.push({
+            i_nama_cabang: { _eq: this.$auth.user.i_nama_cabang }
+          })
+        }
+      }
+      // Status aktif saja: mode 1 (mode lain = aktif & non aktif, tanpa filter)
+      if (mode === 1) {
+        conditions.push({ is_active: { _eq: true } })
+      }
+      return conditions
+    },
+    async getDirectorate() {
+      const filter = {
+        _and: [
+          {
+            _or: [
+              { i_level_organisasi: { _eq: 2 } },
+              { i_level_organisasi: { _eq: 1 } }
+            ]
+          },
+          { i_version: { _nnull: true } },
+          ...this.getModeFilters()
+        ]
+      }
+      await this.$axios
+        .get(
+          '/items/mt_departments?filter=' + JSON.stringify(filter) + '&limit=-1'
+        )
+        .then(response => {
+          this.optionsDirectorate = response.data.data
+          this.optionsDirectorate.forEach(element => {
+            const werk = element.i_nama_cabang
+            const active = element.is_active ? '(aktif)' : '(tidak aktif)'
+            element.label =
+              element.code + ' - ' + element.name + ' - ' + werk + active
+          })
+        })
+    },
     async getDivision(data = null) {
+      let filter
       if (this.$auth.user.instansi === 'PLJM') {
-        const filter = {
+        filter = {
           _and: [
             {
               _or: [
@@ -583,64 +681,39 @@ export default {
                 { i_level_organisasi: { _eq: 4 } }
               ]
             },
-
-            { instansi: { _eq: this.$auth.user.instansi } },
             { i_version: { _nnull: true } },
-            { i_nama_cabang: { _nnull: this.$auth.user.i_nama_cabang } }
+            ...this.getModeFilters(true)
           ]
         }
-        await this.$axios
-          .get(
-            '/items/mt_departments?filter=' +
-              JSON.stringify(filter) +
-              '&limit=-1'
-          )
-          .then(response => {
-            this.optionsDivision = response.data.data
-            this.optionsDivision.forEach(element => {
-              const werk = element.i_nama_cabang
-              const active = element.is_active ? '(aktif)' : '(tidak aktif)'
-              element.label =
-                element.code + ' - ' + element.name + ' - ' + werk + active
-            })
-          })
       } else if (this.$auth.user.instansi === 'PLND') {
-        await this.$axios
-          .get(
-            `/items/mt_departments?filter[parent][code][_eq]=${this.inputVal.directorate?.code}&filter[instansi][_eq]=${this.$auth.user.instansi}&limit=-1`
-          )
-          .then(response => {
-            this.optionsDivision = response.data.data
-            this.optionsDivision.forEach(element => {
-              const werk = element.i_nama_cabang
-              const active = element.is_active ? '(aktif)' : '(tidak aktif)'
-              element.label =
-                element.code + ' - ' + element.name + ' - ' + werk + active
-            })
-          })
+        filter = {
+          _and: [
+            { parent: { code: { _eq: this.inputVal.directorate?.code } } },
+            ...this.getModeFilters(true)
+          ]
+        }
       } else {
-        await this.$axios
-          .get(
-            `/items/mt_departments?filter[code][_neq]=-&filter[parent][code][_eq]=${
-              this.inputVal.directorate?.code
-            }&filter[instansi][_eq]=${
-              this.$auth.user.instansi
-            }&filter[i_nama_cabang][_eq]=${
-              this.$auth.user.i_nama_cabang === 'Kantor Pusat'
-                ? 'Head Office'
-                : this.$auth.user.i_nama_cabang
-            }&limit=-1`
-          )
-          .then(response => {
-            this.optionsDivision = response.data.data
-            this.optionsDivision.forEach(element => {
-              const werk = element.i_nama_cabang
-              const active = element.is_active ? '(aktif)' : '(tidak aktif)'
-              element.label =
-                element.code + ' - ' + element.name + ' - ' + werk + active
-            })
-          })
+        filter = {
+          _and: [
+            { code: { _neq: '-' } },
+            { parent: { code: { _eq: this.inputVal.directorate?.code } } },
+            ...this.getModeFilters(true)
+          ]
+        }
       }
+      await this.$axios
+        .get(
+          '/items/mt_departments?filter=' + JSON.stringify(filter) + '&limit=-1'
+        )
+        .then(response => {
+          this.optionsDivision = response.data.data
+          this.optionsDivision.forEach(element => {
+            const werk = element.i_nama_cabang
+            const active = element.is_active ? '(aktif)' : '(tidak aktif)'
+            element.label =
+              element.code + ' - ' + element.name + ' - ' + werk + active
+          })
+        })
       if (data) {
         this.inputVal.division = null
         this.inputVal.department = []
@@ -650,8 +723,9 @@ export default {
     },
     async getDepartment(data = null) {
       // console.log(item)
+      let filter
       if (this.$auth.user.instansi === 'PLJM') {
-        const filter = {
+        filter = {
           _and: [
             {
               _or: [
@@ -660,64 +734,40 @@ export default {
                 { i_level_organisasi: { _eq: 4 } }
               ]
             },
-
-            { instansi: { _eq: this.$auth.user.instansi } },
             { i_version: { _nnull: true } },
-            { i_nama_cabang: { _nnull: this.$auth.user.i_nama_cabang } }
+            ...this.getModeFilters(true)
           ]
         }
-        await this.$axios
-          .get(
-            '/items/mt_departments?filter=' +
-              JSON.stringify(filter) +
-              '&limit=-1'
-          )
-          .then(response => {
-            this.optionsDepartment = response.data.data
-            this.optionsDepartment.forEach(element => {
-              const werk = element.i_nama_cabang
-              const active = element.is_active ? '(aktif)' : '(tidak aktif)'
-              element.label =
-                element.code + ' - ' + element.name + ' - ' + werk + active
-            })
-          })
       } else if (this.$auth.user.instansi === 'PLND') {
-        await this.$axios
-          .get(
-            `/items/mt_departments?filter[code][_neq]=-&filter[parent][code][_eq]=${this.inputVal.division?.code}&filter[instansi][_eq]=${this.$auth.user.instansi}&limit=-1`
-          )
-          .then(response => {
-            this.optionsDepartment = response.data.data
-            this.optionsDepartment.forEach(element => {
-              const werk = element.i_nama_cabang
-              const active = element.is_active ? '(aktif)' : '(tidak aktif)'
-              element.label =
-                element.code + ' - ' + element.name + ' - ' + werk + active
-            })
-          })
+        filter = {
+          _and: [
+            { code: { _neq: '-' } },
+            { parent: { code: { _eq: this.inputVal.division?.code } } },
+            ...this.getModeFilters(true)
+          ]
+        }
       } else {
-        await this.$axios
-          .get(
-            `/items/mt_departments?filter[code][_neq]=-&filter[parent][code][_eq]=${
-              this.inputVal.division?.code
-            }&filter[instansi][_eq]=${
-              this.$auth.user.instansi
-            }&filter[i_nama_cabang][_eq]=${
-              this.$auth.user.i_nama_cabang === 'Kantor Pusat'
-                ? 'Head Office'
-                : this.$auth.user.i_nama_cabang
-            }&limit=-1`
-          )
-          .then(response => {
-            this.optionsDepartment = response.data.data
-            this.optionsDepartment.forEach(element => {
-              const werk = element.i_nama_cabang
-              const active = element.is_active ? '(aktif)' : '(tidak aktif)'
-              element.label =
-                element.code + ' - ' + element.name + ' - ' + werk + active
-            })
-          })
+        filter = {
+          _and: [
+            { code: { _neq: '-' } },
+            { parent: { code: { _eq: this.inputVal.division?.code } } },
+            ...this.getModeFilters(true)
+          ]
+        }
       }
+      await this.$axios
+        .get(
+          '/items/mt_departments?filter=' + JSON.stringify(filter) + '&limit=-1'
+        )
+        .then(response => {
+          this.optionsDepartment = response.data.data
+          this.optionsDepartment.forEach(element => {
+            const werk = element.i_nama_cabang
+            const active = element.is_active ? '(aktif)' : '(tidak aktif)'
+            element.label =
+              element.code + ' - ' + element.name + ' - ' + werk + active
+          })
+        })
       if (data) {
         this.inputVal.department = []
         this.inputVal.units = []
